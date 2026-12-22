@@ -1,0 +1,2941 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>朝のHRネタ生成ツール</title>
+  <!-- Excelファイル(.xlsx / .xls / .csv)をブラウザ内だけで安全に読み込むライブラリ -->
+  <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    /* 基本リセット設定 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    }
+
+    /* 画面全体（余白ゼロでブラウザいっぱいに広げる） */
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #dcdcdc;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* アプリ外枠（画面100%フィット） */
+    .app-window {
+      width: 100vw;
+      height: 100vh;
+      background-color: #e6e6e6;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* --------------------------------------------------
+       1. トップヘッダーエリア
+    -------------------------------------------------- */
+    .top-bar {
+      display: flex;
+      height: 56px;
+      min-height: 56px;
+      border-bottom: 2px solid #555;
+      background-color: #ffffff;
+    }
+
+    .app-title-logo {
+      background-color: #4a86e8;
+      color: white;
+      width: 280px;
+      min-width: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 18px;
+      border-right: 2px solid #555;
+      white-space: nowrap;
+    }
+
+    .date-display-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding-left: 20px;
+      font-size: 19px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    /* 天気バッジ（Open-Meteo APIから最新の天気予報を自動取得） */
+    .weather-badge {
+      background-color: #f0f8ff;
+      color: #0b5394;
+      border: 1px solid #9fc5e8;
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 14px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .weather-badge:hover {
+      background-color: #dceeff;
+      border-color: #4a86e8;
+    }
+
+    .weather-updated-time {
+      font-size: 11px;
+      color: #3d72a4;
+    }
+
+    /* 本日誕生日バッジ */
+    .birthday-badge {
+      background-color: #fff0f5;
+      color: #d63384;
+      border: 1px solid #f5a3c7;
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 14px;
+      display: none;
+      white-space: nowrap;
+    }
+
+    .birthday-badge.show {
+      display: inline-block;
+    }
+
+    .header-nav {
+      display: flex;
+    }
+
+    .nav-item {
+      border-left: 1px solid #555;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13.5px;
+      font-weight: bold;
+      color: #333;
+      background-color: #ffffff;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .nav-item:hover {
+      background-color: #f0f0f0;
+    }
+
+    .nav-item.icon {
+      padding: 0 16px;
+      font-size: 19px;
+    }
+
+    /* --------------------------------------------------
+       メインコンテンツ（左右レイアウト）
+    -------------------------------------------------- */
+    .main-body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* --------------------------------------------------
+       2. 左側操作エリア
+    -------------------------------------------------- */
+    .left-sidebar {
+      width: 280px;
+      min-width: 280px;
+      background-color: #e6e6e6;
+      border-right: 2px solid #555;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 19px;
+      font-weight: bold;
+      color: #333;
+      text-align: center;
+    }
+
+    /* 気分選択＋自由入力をまとめるグループ */
+    .mood-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .select-box {
+      width: 100%;
+      padding: 10px 8px;
+      font-size: 14.5px;
+      border: 1px solid #555;
+      border-radius: 4px;
+      background: #fff;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .mood-input-wrapper {
+      position: relative;
+    }
+
+    .mood-custom-input {
+      width: 100%;
+      padding: 8px 24px 8px 8px;
+      font-size: 13px;
+      border: 1px solid #888;
+      border-radius: 4px;
+      background: #fff;
+      text-align: center;
+      color: #333;
+    }
+
+    .mood-custom-input::placeholder {
+      color: #888;
+      font-size: 12px;
+    }
+
+    .input-frame {
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 10px 10px 7px;
+      background: #ededed;
+      text-align: center;
+    }
+
+    .input-frame-title {
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    .input-wrapper {
+      position: relative;
+      margin-bottom: 5px;
+    }
+
+    .theme-input {
+      width: 100%;
+      height: 58px;
+      border: 1px solid #888;
+      border-radius: 3px;
+      background: #fff;
+      padding: 6px 24px 6px 8px;
+      font-size: 14px;
+      text-align: center;
+      color: #333;
+    }
+
+    .theme-input::placeholder {
+      color: #888;
+      font-size: 13px;
+    }
+
+    .input-clear-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      right: 6px;
+      background: none;
+      border: none;
+      font-size: 15px;
+      color: #888;
+      cursor: pointer;
+    }
+
+    .theme-wrapper .input-clear-btn {
+      top: 4px;
+      transform: none;
+    }
+
+    .input-clear-btn:hover {
+      color: #333;
+    }
+
+    .warning-caption {
+      font-size: 11px;
+      color: #444;
+    }
+
+    .btn-orange-large {
+      background-color: #ff9933;
+      color: white;
+      border: 1px solid #d67d00;
+      padding: 14px 12px;
+      font-size: 17px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .btn-orange-large:hover {
+      background-color: #e6851f;
+    }
+
+    .btn-orange-large:disabled,
+    .btn-orange-medium:disabled {
+      background-color: #cccccc;
+      border-color: #999999;
+      cursor: not-allowed;
+    }
+
+    /* 注意書きメモ（「ネタを生成する」ボタンのすぐ下に配置） */
+    .notice-sticky {
+      background-color: #ffff99;
+      border: 1px solid #d4d442;
+      padding: 12px 10px;
+      position: relative;
+      font-size: 12.5px;
+      line-height: 1.5;
+      text-align: center;
+      margin-top: 2px;
+      box-shadow: 1px 1px 3px rgba(0,0,0,0.08);
+    }
+
+    .notice-sticky .close-btn {
+      position: absolute;
+      top: 3px;
+      right: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      color: #555;
+    }
+
+    .notice-sticky-title {
+      font-weight: bold;
+      margin-bottom: 3px;
+    }
+
+    /* --------------------------------------------------
+       3. 右側カード表示エリア
+    -------------------------------------------------- */
+    .right-content {
+      flex: 1;
+      min-height: 0;
+      background-color: #eaeaea;
+      padding: 16px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    /* 選択案内バー */
+    .selection-guide-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #444;
+      flex-shrink: 0;
+    }
+
+    .selection-status-text {
+      font-weight: bold;
+      color: #d66800;
+    }
+
+    .cards-container {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      gap: 18px;
+    }
+
+    .idea-card {
+      flex: 1;
+      height: 100%;
+      background-color: #f7f7f7;
+      border: 2px solid #555;
+      border-radius: 6px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 1px 2px 5px rgba(0,0,0,0.1);
+      overflow-y: auto;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+    }
+
+    .idea-card:hover {
+      border-color: #ff9933;
+    }
+
+    /* 選択されたネタカードの外枠ハイライト */
+    .idea-card.selected {
+      border: 4px solid #ff7700;
+      background-color: #fffaf2;
+      box-shadow: 0 2px 6px rgba(255, 119, 0, 0.25);
+    }
+
+    /* カード上部のジャンル＆選択済みバッジヘッダー */
+    .card-top-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 9px;
+      border-bottom: 1px dashed #bbb;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+      gap: 6px;
+    }
+
+    .card-tag {
+      background-color: #e3ecfa;
+      color: #2b579a;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 3px;
+    }
+
+    .card-selected-badge {
+      background-color: #ff7700;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: bold;
+      padding: 3px 9px;
+      border-radius: 12px;
+      display: none;
+      white-space: nowrap;
+    }
+
+    .idea-card.selected .card-selected-badge {
+      display: inline-block;
+    }
+
+    .idea-card.selected .card-time {
+      display: none;
+    }
+
+    .card-time {
+      font-size: 12px;
+      color: #666;
+      white-space: nowrap;
+    }
+
+    /* トーク本文エリア（30〜40秒の文章を読みやすく表示） */
+    .card-content-area {
+      text-align: center;
+      font-size: 18px;
+      color: #888;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 4px;
+      line-height: 1.85;
+    }
+
+    .card-content-area.has-text {
+      text-align: left;
+      font-size: 16.5px;
+      color: #222;
+      align-items: flex-start;
+      justify-content: flex-start;
+      white-space: pre-wrap;
+    }
+
+    /* 確認キーワード＋ひとこと解説ボックス */
+    .keyword-detail-box {
+      width: 100%;
+      background-color: #ebebeb;
+      border: 1px solid #d0d0d0;
+      border-radius: 4px;
+      padding: 8px 10px;
+      text-align: left;
+      font-size: 12px;
+      color: #333;
+      line-height: 1.55;
+    }
+
+    .keyword-detail-title {
+      font-weight: bold;
+      color: #1f4e78;
+      margin-bottom: 3px;
+      font-size: 12px;
+    }
+
+    .keyword-detail-list {
+      white-space: pre-wrap;
+      color: #222;
+    }
+
+    .card-footer-area {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      align-items: center;
+      margin-top: 12px;
+      flex-shrink: 0;
+    }
+
+    /* ファクトチェック用Google検索ボタン */
+    .btn-fact-check {
+      width: 100%;
+      background-color: #eef5ff;
+      color: #1a56db;
+      border: 1px solid #4a86e8;
+      border-radius: 3px;
+      padding: 8px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-fact-check:hover {
+      background-color: #dce9ff;
+    }
+
+    .btn-gray-small {
+      width: 100%;
+      background-color: #ffffff;
+      border: 1px solid #555;
+      border-radius: 3px;
+      padding: 7px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .btn-gray-small:hover {
+      background-color: #eee;
+    }
+
+    /* 別の案を生成ボタン */
+    .btn-orange-medium {
+      background-color: #ff9933;
+      color: white;
+      border: 1px solid #d67d00;
+      padding: 12px 44px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      flex-shrink: 0;
+    }
+
+    .btn-orange-medium:hover {
+      background-color: #e6851f;
+    }
+
+    /* コピー完了時の小さな通知 */
+    .copy-toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background-color: #333;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 4px;
+      font-size: 13.5px;
+      font-weight: bold;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 1000;
+    }
+
+    .copy-toast.show {
+      opacity: 1;
+    }
+
+    /* --------------------------------------------------
+       4. 設定モーダル共通スタイル（APIキー・誕生日・過去履歴）
+    -------------------------------------------------- */
+    .settings-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.45);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 900;
+    }
+
+    .settings-overlay.open {
+      display: flex;
+    }
+
+    .settings-box {
+      background-color: #ffffff;
+      border: 2px solid #555;
+      border-radius: 6px;
+      width: 90%;
+      max-width: 480px;
+      padding: 20px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    .settings-box.wide {
+      max-width: 620px;
+    }
+
+    .settings-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #ccc;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .settings-title {
+      font-size: 16px;
+      font-weight: bold;
+      color: #333;
+    }
+
+    .settings-close {
+      background: none;
+      border: none;
+      font-size: 18px;
+      color: #666;
+      cursor: pointer;
+    }
+
+    .settings-close:hover {
+      color: #000;
+    }
+
+    .settings-desc {
+      font-size: 12.5px;
+      color: #444;
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+
+    .settings-sub-label {
+      font-size: 13px;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .security-note {
+      background-color: #eef6ff;
+      border: 1px solid #b6d4fe;
+      color: #084298;
+      font-size: 11.5px;
+      padding: 8px 10px;
+      border-radius: 4px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .api-input {
+      width: 100%;
+      padding: 10px;
+      font-size: 14px;
+      border: 1px solid #555;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .show-key-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #444;
+      margin-bottom: 16px;
+      cursor: pointer;
+    }
+
+    .settings-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-settings-cancel {
+      background-color: #eee;
+      border: 1px solid #888;
+      padding: 8px 16px;
+      font-size: 13px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .btn-settings-danger {
+      background-color: #fff;
+      border: 1px solid #cc4444;
+      color: #cc4444;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-right: auto;
+    }
+
+    .btn-settings-danger:hover {
+      background-color: #ffeaea;
+    }
+
+    .btn-settings-save {
+      background-color: #4a86e8;
+      color: #fff;
+      border: 1px solid #2e66c4;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .btn-settings-save:hover {
+      background-color: #3a75d6;
+    }
+
+    /* Excel一括読み込みエリア用スタイル */
+    .excel-import-box {
+      background-color: #f4f9f4;
+      border: 1px dashed #4caf50;
+      border-radius: 5px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+    }
+
+    .excel-import-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .excel-import-title {
+      font-weight: bold;
+      color: #2e7d32;
+      font-size: 13px;
+    }
+
+    .btn-excel-upload {
+      background-color: #2e7d32;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-excel-upload:hover {
+      background-color: #1b5e20;
+    }
+
+    .excel-import-hint {
+      font-size: 11.5px;
+      color: #444;
+      line-height: 1.45;
+    }
+
+    /* 誕生日登録フォーム・リスト用スタイル */
+    .bday-form-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .bday-select {
+      padding: 8px 4px;
+      border: 1px solid #555;
+      border-radius: 4px;
+      font-size: 13px;
+      background: #fff;
+    }
+
+    .bday-name-input {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #555;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .bday-list-container {
+      max-height: 210px;
+      overflow-y: auto;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #fafafa;
+      padding: 6px;
+      margin-bottom: 14px;
+    }
+
+    .bday-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-bottom: 1px solid #e0e0e0;
+      font-size: 13px;
+    }
+
+    .bday-item:last-child {
+      border-bottom: none;
+    }
+
+    .bday-item.is-today {
+      background-color: #fff0f5;
+      font-weight: bold;
+      color: #d63384;
+    }
+
+    .btn-bday-del {
+      background-color: #fff;
+      border: 1px solid #cc4444;
+      color: #cc4444;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .btn-bday-del:hover {
+      background-color: #ffeaea;
+    }
+
+    .bday-empty {
+      text-align: center;
+      color: #888;
+      font-size: 12px;
+      padding: 20px 0;
+    }
+
+    /* アプリ内スプレッドシートビュー用スタイル */
+    .sheet-modal-box {
+      max-width: 960px;
+      width: 95%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sheet-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background-color: #f4f8f4;
+      border: 1px solid #c3e6cb;
+      border-radius: 5px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+    }
+
+    .sheet-view-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .sheet-tab-btn {
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: bold;
+      border: 1px solid #2e7d32;
+      border-radius: 4px;
+      background-color: #ffffff;
+      color: #2e7d32;
+      cursor: pointer;
+    }
+
+    .sheet-tab-btn.active {
+      background-color: #2e7d32;
+      color: #ffffff;
+    }
+
+    .sheet-actions-group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .sheet-search-input {
+      padding: 6px 10px;
+      font-size: 12.5px;
+      border: 1px solid #888;
+      border-radius: 4px;
+      width: 190px;
+    }
+
+    .sheet-table-wrapper {
+      flex: 1;
+      min-height: 260px;
+      max-height: 440px;
+      overflow: auto;
+      border: 1px solid #999;
+      background: #ffffff;
+      margin-bottom: 10px;
+    }
+
+    .app-spreadsheet-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      table-layout: fixed;
+    }
+
+    .app-spreadsheet-table th {
+      position: sticky;
+      top: 0;
+      background-color: #e8f0fe;
+      color: #1c4587;
+      font-weight: bold;
+      border: 1px solid #b5c7e3;
+      padding: 7px 8px;
+      text-align: left;
+      z-index: 2;
+    }
+
+    .app-spreadsheet-table td {
+      border: 1px solid #d0d0d0;
+      padding: 6px 8px;
+      vertical-align: top;
+      color: #222;
+      word-break: break-word;
+      line-height: 1.5;
+    }
+
+    .app-spreadsheet-table tr:nth-child(even) td {
+      background-color: #fafafa;
+    }
+
+    .app-spreadsheet-table tr:hover td {
+      background-color: #fff8eb;
+    }
+
+    .sheet-row-num {
+      width: 38px;
+      text-align: center !important;
+      background-color: #f1f3f4 !important;
+      color: #666 !important;
+      font-weight: bold;
+      user-select: none;
+    }
+
+    .sheet-cell-editable {
+      cursor: text;
+      outline: none;
+    }
+
+    .sheet-cell-editable:focus {
+      background-color: #eef5ff !important;
+      box-shadow: inset 0 0 0 2px #4a86e8;
+    }
+
+    .sheet-embed-wrapper {
+      flex: 1;
+      min-height: 400px;
+      border: 1px solid #999;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #f9f9f9;
+      display: none;
+      flex-direction: column;
+      margin-bottom: 10px;
+    }
+
+    .sheet-embed-wrapper.active {
+      display: flex;
+    }
+
+    .sheet-embed-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px;
+      background: #eef5ff;
+      border-bottom: 1px solid #c9daf8;
+      align-items: center;
+    }
+
+    .sheet-embed-iframe {
+      width: 100%;
+      height: 400px;
+      border: none;
+      background: #fff;
+    }
+
+    /* 過去のネタ履歴リスト用スタイル */
+    .history-list-container {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #fafafa;
+      padding: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .history-card {
+      background: #ffffff;
+      border: 1px solid #bbb;
+      border-left: 4px solid #ff7700;
+      border-radius: 4px;
+      padding: 10px 12px;
+    }
+
+    .history-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+    }
+
+    .history-date-tag {
+      font-weight: bold;
+      color: #2b579a;
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-hist-copy {
+      background-color: #eef5ff;
+      border: 1px solid #4a86e8;
+      color: #1a56db;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .history-text {
+      font-size: 13.5px;
+      color: #222;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+
+    /* --------------------------------------------------
+       5. ヘルプ・操作マニュアルモーダル用スタイル
+    -------------------------------------------------- */
+    .manual-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      border-bottom: 2px solid #4a86e8;
+      padding-bottom: 6px;
+    }
+
+    .manual-tab-btn {
+      flex: 1;
+      padding: 9px 10px;
+      font-size: 13.5px;
+      font-weight: bold;
+      border: 1px solid #bbb;
+      border-radius: 4px;
+      background-color: #f4f4f4;
+      color: #333;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .manual-tab-btn:hover {
+      background-color: #e8f0fe;
+    }
+
+    .manual-tab-btn.active {
+      background-color: #4a86e8;
+      color: #ffffff;
+      border-color: #2e66c4;
+    }
+
+    .manual-pane {
+      display: none;
+    }
+
+    .manual-pane.active {
+      display: block;
+    }
+
+    .manual-scroll-body {
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .manual-step-card {
+      background-color: #f8fafd;
+      border: 1px solid #c9daf8;
+      border-left: 4px solid #4a86e8;
+      border-radius: 4px;
+      padding: 11px 13px;
+    }
+
+    .manual-step-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #1c4587;
+      margin-bottom: 5px;
+    }
+
+    .manual-step-text {
+      font-size: 13px;
+      color: #222;
+      line-height: 1.6;
+    }
+
+    .manual-step-text ul {
+      padding-left: 18px;
+      margin-top: 4px;
+    }
+
+    .manual-step-text li {
+      margin-bottom: 3px;
+    }
+
+    .btn-aistudio-link {
+      display: inline-block;
+      margin-top: 7px;
+      background-color: #1a73e8;
+      color: #ffffff !important;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: bold;
+      padding: 7px 14px;
+      border-radius: 4px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .btn-aistudio-link:hover {
+      background-color: #1557b0;
+    }
+
+    .manual-warn-box {
+      background-color: #fff8e6;
+      border: 1px solid #f0c36d;
+      color: #7a4f01;
+      border-radius: 4px;
+      padding: 9px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    /* パソコンの画面が小さい場合のレスポンシブ対応 */
+    @media (max-width: 850px) {
+      html, body { overflow: auto; height: auto; }
+      .app-window { height: auto; }
+      .app-title-logo { width: auto; min-width: 0; padding: 0 12px; font-size: 15px; }
+      .main-body { flex-direction: column; overflow: visible; }
+      .left-sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 2px solid #555; }
+      .notice-sticky { margin-top: 8px; }
+      .right-content { overflow: visible; }
+      .cards-container { flex-direction: column; height: auto; }
+      .idea-card { min-height: 280px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- アプリ外枠 -->
+<div class="app-window">
+
+  <!-- 1. トップヘッダー -->
+  <header class="top-bar">
+    <div class="app-title-logo">朝のHRネタ生成ツール</div>
+    <div class="date-display-area">
+      <span id="today-date">今日の日付 ○月○日</span>
+      <span class="weather-badge" id="today-weather-badge" onclick="fetchTodayWeather(true)" title="クリックで最新の天気予報に更新">🌤 天気取得中...</span>
+      <span class="birthday-badge" id="today-bday-badge">🎂 本日お誕生日の人がいます！</span>
+    </div>
+    <nav class="header-nav">
+      <div class="nav-item" onclick="openSpreadsheetModal()">📊 スプレッドシート</div>
+      <div class="nav-item" onclick="openHistoryModal()">📚 過去のネタ履歴</div>
+      <div class="nav-item" onclick="openBirthdayModal()">🎂 誕生日管理</div>
+      <div class="nav-item" onclick="openHelpModal('usage')">📖 ヘルプ・マニュアル</div>
+      <div class="nav-item icon" onclick="openSettings()" title="APIキー・地域設定">⚙</div>
+    </nav>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <div class="main-body">
+
+    <!-- 2. 左側操作エリア -->
+    <aside class="left-sidebar">
+      <div class="section-title">今日の気分で生成</div>
+
+      <!-- 気分選択（ドロップダウン ＋ 自由入力欄） -->
+      <div class="mood-group">
+        <select class="select-box" id="mood-select" onchange="onMoodSelectChange()">
+          <option value="指定なし（おまかせ）">気分を選択</option>
+          <option value="明るく元気になる話">明るく元気になる話</option>
+          <option value="ほっこり・リラックスできる話">ほっこり・リラックス</option>
+          <option value="へぇ〜となる雑学・豆知識">へぇ〜となる雑学</option>
+          <option value="ちょっと考えさせる真面目な話">真面目・考えさせる話</option>
+          <option value="custom">自分で気分を入力する（下の欄）</option>
+        </select>
+        <div class="mood-input-wrapper">
+          <input type="text" id="mood-custom-input" class="mood-custom-input" placeholder="自分で気分を入力（例：背中を押す話）">
+          <button type="button" class="input-clear-btn" onclick="clearMoodInput()" title="気分入力を消す">×</button>
+        </div>
+      </div>
+
+      <!-- テーマ入力ボックス -->
+      <div class="input-frame">
+        <div class="input-frame-title">タグ・テーマを入力</div>
+        <div class="input-wrapper theme-wrapper">
+          <input type="text" id="theme-input" class="theme-input" placeholder="例：季節の話">
+          <button type="button" class="input-clear-btn" onclick="clearTheme()" title="文字を消す">×</button>
+        </div>
+        <div class="warning-caption">※個人名入力厳禁</div>
+      </div>
+
+      <!-- ネタを生成するボタン -->
+      <button type="button" id="btn-generate" class="btn-orange-large" onclick="generateWithGemini()">ネタを生成する</button>
+
+      <!-- 注意書きメモ（黄色付箋：「ネタを生成する」のすぐ下に配置） -->
+      <div class="notice-sticky" id="notice-sticky">
+        <span class="close-btn" onclick="document.getElementById('notice-sticky').style.display='none'" title="閉じる">×</span>
+        <div class="notice-sticky-title">注意！</div>
+        <div>※AIの出力を必ず目視確認してからお話しください</div>
+      </div>
+    </aside>
+
+    <!-- 3. 右側カードエリア -->
+    <main class="right-content">
+      <div class="selection-guide-bar">
+        <span>👆 使うネタのカードをクリックすると外枠の色が変わり、自動で履歴に保存されます</span>
+        <span class="selection-status-text" id="selection-status-text"></span>
+      </div>
+
+      <div class="cards-container">
+        
+        <!-- 案1 -->
+        <div class="idea-card" id="card-1" onclick="selectIdeaCard(1)">
+          <div class="card-top-meta">
+            <span class="card-tag" id="tag-1">📅 案1：記念日・歴史</span>
+            <span class="card-time">⏱ 約30〜40秒</span>
+            <span class="card-selected-badge">✅ 採用済み・保存完了</span>
+          </div>
+          <div class="card-content-area" id="text-1">案1</div>
+          <div class="card-footer-area">
+            <div class="keyword-detail-box">
+              <div class="keyword-detail-title">🔍 確認キーワード・補足</div>
+              <div class="keyword-detail-list" id="kw-detail-1">・キーワードA（補足解説）&#10;・キーワードB（補足解説）</div>
+            </div>
+            <button type="button" class="btn-fact-check" onclick="event.stopPropagation(); searchFactCheck(1)">🔍 Googleで事実確認</button>
+            <div style="display:flex; gap:6px; width:100%;">
+              <button type="button" class="btn-gray-small" style="flex:1;" onclick="event.stopPropagation(); copyText('text', 1)">📋 コピー</button>
+              <button type="button" class="btn-gray-small" style="flex:1; background:#f0faf0; border-color:#2e7d32; color:#1b5e20; font-weight:bold;" onclick="event.stopPropagation(); saveCardToSheetsDirectly(1)">📊 シート保存</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 案2 -->
+        <div class="idea-card" id="card-2" onclick="selectIdeaCard(2)">
+          <div class="card-top-meta">
+            <span class="card-tag" id="tag-2">🌤 案2：天気・季節の雑学</span>
+            <span class="card-time">⏱ 約30〜40秒</span>
+            <span class="card-selected-badge">✅ 採用済み・保存完了</span>
+          </div>
+          <div class="card-content-area" id="text-2">案2</div>
+          <div class="card-footer-area">
+            <div class="keyword-detail-box">
+              <div class="keyword-detail-title">🔍 確認キーワード・補足</div>
+              <div class="keyword-detail-list" id="kw-detail-2">・キーワードA（補足解説）&#10;・キーワードB（補足解説）</div>
+            </div>
+            <button type="button" class="btn-fact-check" onclick="event.stopPropagation(); searchFactCheck(2)">🔍 Googleで事実確認</button>
+            <div style="display:flex; gap:6px; width:100%;">
+              <button type="button" class="btn-gray-small" style="flex:1;" onclick="event.stopPropagation(); copyText('text', 2)">📋 コピー</button>
+              <button type="button" class="btn-gray-small" style="flex:1; background:#f0faf0; border-color:#2e7d32; color:#1b5e20; font-weight:bold;" onclick="event.stopPropagation(); saveCardToSheetsDirectly(2)">📊 シート保存</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 案3 -->
+        <div class="idea-card" id="card-3" onclick="selectIdeaCard(3)">
+          <div class="card-top-meta">
+            <span class="card-tag" id="tag-3">🏫 案3：学校生活・応援</span>
+            <span class="card-time">⏱ 約30〜40秒</span>
+            <span class="card-selected-badge">✅ 採用済み・保存完了</span>
+          </div>
+          <div class="card-content-area" id="text-3">案3</div>
+          <div class="card-footer-area">
+            <div class="keyword-detail-box">
+              <div class="keyword-detail-title">🔍 確認キーワード・補足</div>
+              <div class="keyword-detail-list" id="kw-detail-3">・キーワードA（補足解説）&#10;・キーワードB（補足解説）</div>
+            </div>
+            <button type="button" class="btn-fact-check" id="btn-fc-3" onclick="event.stopPropagation(); searchFactCheck(3)">🔍 Googleで事実確認</button>
+            <div style="display:flex; gap:6px; width:100%;">
+              <button type="button" class="btn-gray-small" style="flex:1;" onclick="event.stopPropagation(); copyText('text', 3)">📋 コピー</button>
+              <button type="button" class="btn-gray-small" style="flex:1; background:#f0faf0; border-color:#2e7d32; color:#1b5e20; font-weight:bold;" onclick="event.stopPropagation(); saveCardToSheetsDirectly(3)">📊 シート保存</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 別の案を生成ボタン -->
+      <button type="button" id="btn-regenerate" class="btn-orange-medium" onclick="generateWithGemini()">別の案を生成</button>
+    </main>
+
+  </div>
+
+</div>
+
+<!-- 4. APIキー＆地域設定画面 -->
+<div class="settings-overlay" id="settings-overlay" onclick="closeModalOutside(event, 'settings-overlay')">
+  <div class="settings-box">
+    <div class="settings-header">
+      <div class="settings-title">⚙ APIキー・天気地域の設定</div>
+      <button type="button" class="settings-close" onclick="closeModal('settings-overlay')" title="閉じる">×</button>
+    </div>
+
+    <label class="settings-sub-label" for="region-select">📍 天気予報の地域（登録不要・無料API）</label>
+    <select id="region-select" class="api-input">
+      <option value="32.6158,131.6683,延岡">宮崎（延岡市）</option>
+      <option value="31.9077,131.4202,宮崎">宮崎（宮崎市）</option>
+      <option value="35.6895,139.6917,東京">東京</option>
+      <option value="43.0642,141.3469,札幌">北海道（札幌）</option>
+      <option value="38.2682,140.8694,仙台">宮城（仙台）</option>
+      <option value="37.9026,139.0232,新潟">新潟</option>
+      <option value="35.1815,136.9066,名古屋">愛知（名古屋）</option>
+      <option value="34.6937,135.5023,大阪">大阪</option>
+      <option value="34.3853,132.4553,広島">広島</option>
+      <option value="34.3401,134.0434,高松">香川（高松）</option>
+      <option value="33.5904,130.4017,福岡">福岡</option>
+      <option value="26.2124,127.6809,那覇">沖縄（那覇）</option>
+    </select>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; margin-bottom: 6px;">
+      <label class="settings-sub-label" for="api-key-input" style="margin-bottom: 0;">🔑 Gemini APIキー</label>
+      <button type="button" style="background: none; border: none; color: #1a73e8; font-size: 12px; font-weight: bold; cursor: pointer; text-decoration: underline;" onclick="closeModal('settings-overlay'); openHelpModal('apikey');">❓ 取得方法を見る</button>
+    </div>
+    <p class="settings-desc">
+      ※入力したキーはお使いのブラウザ内だけに保存され、外部には送信されません。
+    </p>
+    <input type="password" id="api-key-input" class="api-input" placeholder="AIzaSy... から始まるキーを入力">
+    <label class="show-key-row">
+      <input type="checkbox" id="show-key-checkbox" onclick="toggleApiKeyVisibility()">
+      入力したAPIキーを表示する
+    </label>
+
+    <label class="settings-sub-label" for="gas-url-input" style="margin-top: 8px;">📊 Googleスプレッドシート連携URL（GASウェブアプリURL・任意）</label>
+    <p class="settings-desc">
+      ※設定すると、採用するカードをクリックした瞬間にスプレッドシートへ自動追記されます。
+    </p>
+    <input type="text" id="gas-url-input" class="api-input" placeholder="https://script.google.com/macros/s/.../exec">
+
+    <div class="settings-buttons">
+      <button type="button" class="btn-settings-cancel" onclick="closeModal('settings-overlay')">キャンセル</button>
+      <button type="button" class="btn-settings-save" onclick="saveSettings()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5. 誕生日管理画面 -->
+<div class="settings-overlay" id="birthday-overlay" onclick="closeModalOutside(event, 'birthday-overlay')">
+  <div class="settings-box">
+    <div class="settings-header">
+      <div class="settings-title">🎂 クラスの誕生日管理</div>
+      <button type="button" class="settings-close" onclick="closeModal('birthday-overlay')" title="閉じる">×</button>
+    </div>
+    <div class="security-note">
+      <strong>🔒 プライバシー保護の仕組み：</strong><br>
+      読み込んだExcelデータや登録した名前はお使いのブラウザ内（localStorage）だけに保存されます。外部サーバーやAIには個人名を一切送信せず、ブラウザ内だけで安全に処理します。
+    </div>
+
+    <!-- Excel一括読み込みエリア -->
+    <div class="excel-import-box">
+      <div class="excel-import-header">
+        <span class="excel-import-title">📗 Excelファイルから一括取り込み（.xlsx / .xls / .csv）</span>
+        <button type="button" class="btn-excel-upload" onclick="document.getElementById('excel-bday-file').click()">📂 Excelを選択</button>
+        <input type="file" id="excel-bday-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelBirthdayUpload(event)">
+      </div>
+      <div class="excel-import-hint">
+        ・名簿のExcelをそのまま選べます（<strong>「誕生日 / 生年月日」</strong>と<strong>「名前 / 氏名 / 呼び名」</strong>の列を自動判別します）。<br>
+        ・「2009/5/12」「5月12日」「5/12」どの形式でも自動で月日を読み取ります。
+      </div>
+    </div>
+
+    <div class="bday-form-row">
+      <select id="bday-month" class="bday-select" aria-label="誕生月"></select>
+      <select id="bday-day" class="bday-select" aria-label="誕生日"></select>
+      <input type="text" id="bday-name" class="bday-name-input" placeholder="個別追加（例：田中さん）" maxlength="20">
+      <button type="button" class="btn-settings-save" onclick="addBirthday()">追加</button>
+    </div>
+    <div class="bday-list-container" id="bday-list-container"></div>
+    <div class="settings-buttons">
+      <button type="button" class="btn-settings-danger" onclick="clearAllBirthdays()">全員削除</button>
+      <button type="button" class="btn-settings-cancel" onclick="closeModal('birthday-overlay')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6. 過去のネタ履歴モーダル -->
+<div class="settings-overlay" id="history-overlay" onclick="closeModalOutside(event, 'history-overlay')">
+  <div class="settings-box wide">
+    <div class="settings-header">
+      <div class="settings-title">📚 採用した過去のネタ履歴</div>
+      <button type="button" class="settings-close" onclick="closeModal('history-overlay')" title="閉じる">×</button>
+    </div>
+    <p class="settings-desc">
+      カードをクリックして選択したネタが日付ごとにブラウザ内へ自動記録されます（同じ日に別の案を選び直すと自動で上書きされます）。
+    </p>
+    <div class="history-list-container" id="history-list-container"></div>
+    <div class="settings-buttons">
+      <button type="button" class="btn-settings-danger" onclick="clearAllHistory()">履歴をすべて削除</button>
+      <button type="button" class="btn-settings-save" style="background-color:#2e7d32; border-color:#1b5e20;" onclick="closeModal('history-overlay'); openSpreadsheetModal();">📊 アプリ内スプレッドシートで開く</button>
+      <button type="button" class="btn-settings-cancel" onclick="closeModal('history-overlay')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6.5 アプリ内スプレッドシートモーダル（ダウンロード不要でそのまま閲覧・編集・Googleシート表示） -->
+<div class="settings-overlay" id="spreadsheet-overlay" onclick="closeModalOutside(event, 'spreadsheet-overlay')">
+  <div class="settings-box sheet-modal-box">
+    <div class="settings-header">
+      <div class="settings-title">📊 HRネタ管理スプレッドシート（アプリ内ビュー）</div>
+      <button type="button" class="settings-close" onclick="closeModal('spreadsheet-overlay')" title="閉じる">×</button>
+    </div>
+
+    <div class="sheet-toolbar">
+      <div class="sheet-view-tabs">
+        <button type="button" class="sheet-tab-btn active" id="sheet-tab-local" onclick="switchSheetView('local')">📋 アプリ内シート一覧（自動記録）</button>
+        <button type="button" class="sheet-tab-btn" id="sheet-tab-google" onclick="switchSheetView('google')">🌐 Googleスプレッドシート表示</button>
+      </div>
+      <div class="sheet-actions-group" id="sheet-local-controls">
+        <input type="text" id="sheet-search-input" class="sheet-search-input" placeholder="🔍 日付・ジャンル・本文で検索" oninput="debouncedRenderSpreadsheetTable()">
+        <button type="button" class="btn-hist-copy" style="padding:6px 10px; font-weight:bold;" onclick="copySpreadsheetTSV()" title="Ctrl+VでGoogleスプレッドシートやExcelにそのまま貼り付けできます">📋 表全体をコピー（貼付用）</button>
+      </div>
+    </div>
+
+    <!-- タブA：アプリ内スプレッドシート表（セル直接編集・並べ替え・検索対応） -->
+    <div class="sheet-table-wrapper" id="sheet-local-view">
+      <table class="app-spreadsheet-table">
+        <thead>
+          <tr>
+            <th class="sheet-row-num">#</th>
+            <th style="width: 115px;">日付</th>
+            <th style="width: 145px;">ジャンル</th>
+            <th>採用したトーク本文（クリックで直接編集可）</th>
+            <th style="width: 150px;">確認キーワード</th>
+            <th style="width: 68px; text-align:center;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="spreadsheet-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- タブB：GoogleスプレッドシートURLをアプリ内にそのまま埋め込み表示 -->
+    <div class="sheet-embed-wrapper" id="sheet-google-view">
+      <div class="sheet-embed-bar">
+        <input type="text" id="google-sheet-view-url" class="api-input" style="margin-bottom:0; padding:6px 10px; font-size:12.5px;" placeholder="GoogleスプレッドシートのURL（https://docs.google.com/spreadsheets/d/...）を貼り付け">
+        <button type="button" class="btn-settings-save" style="padding:6px 12px; white-space:nowrap;" onclick="saveAndLoadGoogleSheetEmbed()">表示する</button>
+        <button type="button" class="btn-settings-cancel" style="padding:6px 10px; white-space:nowrap;" onclick="openGoogleSheetInNewTab()">別タブで開く ↗</button>
+      </div>
+      <iframe id="google-sheet-iframe" class="sheet-embed-iframe" src="about:blank"></iframe>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <span style="font-size:11.5px; color:#555;" id="sheet-count-caption">※セルをクリックすると文字を直接修正できます（自動保存）</span>
+      <div class="settings-buttons" style="margin-top:0;">
+        <button type="button" class="btn-settings-cancel" style="font-size:12px;" onclick="exportHistoryToCSV()">CSV保存</button>
+        <button type="button" class="btn-settings-cancel" onclick="closeModal('spreadsheet-overlay')">閉じる</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- 7. ヘルプ・操作マニュアル＆APIキー取得方法モーダル -->
+<div class="settings-overlay" id="help-overlay" onclick="closeModalOutside(event, 'help-overlay')">
+  <div class="settings-box wide">
+    <div class="settings-header">
+      <div class="settings-title">📖 操作マニュアル ＆ APIキー取得ガイド</div>
+      <button type="button" class="settings-close" onclick="closeModal('help-overlay')" title="閉じる">×</button>
+    </div>
+
+    <!-- タブ切り替えボタン -->
+    <div class="manual-tabs">
+      <button type="button" class="manual-tab-btn active" id="tab-btn-usage" onclick="switchManualTab('usage')">📘 基本の使い方</button>
+      <button type="button" class="manual-tab-btn" id="tab-btn-apikey" onclick="switchManualTab('apikey')">🔑 APIキー取得</button>
+      <button type="button" class="manual-tab-btn" id="tab-btn-sheets" onclick="switchManualTab('sheets')">📊 シート連携設定</button>
+    </div>
+
+    <!-- タブ1：基本の使い方マニュアル -->
+    <div class="manual-pane active" id="pane-usage">
+      <div class="manual-scroll-body">
+        <div class="manual-step-card">
+          <div class="manual-step-title">STEP 1：初回準備（APIキーと地域の登録）</div>
+          <div class="manual-step-text">
+            右上の歯車アイコン（<strong>⚙</strong>）をクリックし、取得したGemini APIキー（<code>AIzaSy...</code>）を入力して「保存する」を押します。<br>
+            ※天気予報の地域は初期状態で「宮崎（延岡市）」に設定されています（他の都道府県への変更も可能です）。
+          </div>
+        </div>
+
+        <div class="manual-step-card">
+          <div class="manual-step-title">STEP 2：朝HRのネタ（3案）を生成する</div>
+          <div class="manual-step-text">
+            左側の「今日の気分で生成」や「タグ・テーマ」を選び（空欄のおまかせでもOK）、オレンジ色の<strong>「ネタを生成する」</strong>ボタンを押します。
+            <ul>
+              <li><strong>案1（記念日・歴史）</strong>：Wikipedia公式データに基づき、その日の実在する記念日・出来事から作成します。</li>
+              <li><strong>案2（天気・季節の雑学）</strong>：本日の天気・最高/最低気温に合わせた体調管理や季節トークを作成します。</li>
+              <li><strong>案3（学校生活・お祝い）</strong>：普段は学校生活や応援の話、クラスに誕生日の生徒がいる日はお祝いトークを自動作成します。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="manual-step-card">
+          <div class="manual-step-title">STEP 3：事実確認（ファクトチェック）と採用保存</div>
+          <div class="manual-step-text">
+            <ul>
+              <li><strong>🔍 Googleで事実確認</strong>：カード下部のボタンを押すと、キーワードでGoogle検索が新しいタブで開き、話す前に裏付け確認ができます。</li>
+              <li><strong>📋 案をコピー</strong>：トーク文章だけをクリップボードにコピーできます。</li>
+              <li><strong>👆 採用＆履歴保存</strong>：使うネタのカード全体をクリックすると外枠がオレンジ色に変わり、<strong>「📚 過去のネタ履歴」</strong>に自動保存されます（次回生成時は過去の話題と被らないよう自動回避されます）。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="manual-step-card">
+          <div class="manual-step-title">STEP 4：クラスの誕生日管理（プライバシー保護設計）</div>
+          <div class="manual-step-text">
+            上部の<strong>「🎂 誕生日管理」</strong>から生徒の誕生月日と呼び名を登録すると、当日の朝に上部へ誕生日バッジが表示され、案3がお祝いトークに切り替わります。<br>
+            ※登録した名前はお使いのブラウザ内だけに保存され、外部のAIには一切送信されません。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- タブ2：APIキーの取得方法 -->
+    <div class="manual-pane" id="pane-apikey">
+      <div class="manual-scroll-body">
+        <div class="manual-warn-box">
+          <strong>⚠️ ご注意（学校アカウントについて）：</strong><br>
+          学校支給のGoogleアカウントでは管理者制限によりAPIキーが発行・利用できない場合があります。<strong>個人のGoogleアカウント（<code>@gmail.com</code>）</strong>での取得をおすすめします。
+        </div>
+
+        <div class="manual-step-card">
+          <div class="manual-step-title">手順 1：Google AI Studio にアクセスする</div>
+          <div class="manual-step-text">
+            個人のGoogleアカウントでログインした状態で、下のボタンからGoogle AI StudioのAPIキー発行ページを開きます。<br>
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="btn-aistudio-link">🌐 Google AI Studio（APIキー発行ページ）を開く ↗</a>
+          </div>
+        </div>
+
+        <div class="manual-step-card">
+          <div class="manual-step-title">手順 2：「APIキーを作成」を押す</div>
+          <div class="manual-step-text">
+            画面右上の青いボタン<strong>「APIキーを作成（Create API key）」</strong>をクリックし、「新しいプロジェクトでAPIキーを作成」を選択します（初回のみ利用規約の同意画面が出ます）。
+          </div>
+        </div>
+
+        <div class="manual-step-card">
+          <div class="manual-step-title">手順 3：発行された「AIzaSy...」の文字列をコピーする</div>
+          <div class="manual-step-text">
+            画面に表示された <strong><code>AIzaSy</code></strong> から始まる39文字の英数字をコピーします。
+          </div>
+        </div>
+
+        <div class="manual-step-card">
+          <div class="manual-step-title">手順 4：本ツールの設定画面（⚙）に貼り付けて保存する</div>
+          <div class="manual-step-text">
+            この画面を閉じ、アプリ右上の歯車アイコン（<strong>⚙</strong>）をクリックして「🔑 Gemini APIキー」の欄に貼り付け、<strong>「保存する」</strong>を押せば準備完了です！
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- タブ3：Googleスプレッドシート連携設定 -->
+    <div class="manual-pane" id="pane-sheets">
+      <div class="manual-scroll-body">
+        <div class="manual-step-card">
+          <div class="manual-step-title">手順 1：Googleスプレッドシートで Apps Script を開く</div>
+          <div class="manual-step-text">
+            保存用のGoogleスプレッドシートを新規作成し、上部メニューの<strong>「拡張機能」＞「Apps Script」</strong>を開きます。
+          </div>
+        </div>
+        <div class="manual-step-card">
+          <div class="manual-step-title">手順 2：専用コードを貼り付けて「ウェブアプリ」としてデプロイ</div>
+          <div class="manual-step-text">
+            下記のGASコードを貼り付けて保存し、右上の<strong>「デプロイ」＞「新しいデプロイ」</strong>から種類を<strong>「ウェブアプリ」</strong>に設定します。<br>
+            ・次のユーザーとして実行：<strong>自分</strong><br>
+            ・アクセスできるユーザー：<strong>全員</strong><br>
+            <button type="button" class="btn-aistudio-link" style="border:none; cursor:pointer; background:#2e7d32;" onclick="copyGasScriptCode()">📋 連携用GASコードをコピーする</button>
+          </div>
+        </div>
+        <div class="manual-step-card">
+          <div class="manual-step-title">手順 3：発行されたURLを設定画面（⚙）に貼り付ける</div>
+          <div class="manual-step-text">
+            発行された <code>https://script.google.com/macros/s/.../exec</code> のURLをコピーし、このアプリの<strong>⚙設定画面</strong>の「📊 Googleスプレッドシート連携URL」に貼り付けて保存すれば完了です！
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-buttons">
+      <button type="button" class="btn-settings-save" onclick="closeModal('help-overlay'); openSettings();">⚙ 設定画面（APIキー入力）を開く</button>
+      <button type="button" class="btn-settings-cancel" onclick="closeModal('help-overlay')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- コピー・保存完了のお知らせ -->
+<div class="copy-toast" id="copy-toast">コピーしました！</div>
+
+<script>
+  // 今の日付データを取得する
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = today.getMonth() + 1;
+  const day = today.getDate();
+  const dateString = `${month}月${day}日`;
+  const fullDateKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+  document.getElementById("today-date").textContent = `今日の日付 ${dateString}`;
+
+  // ★【専用設定】ここにGemini APIキーを入れておくと、開いた瞬間から入力不要で使えます
+  const DEFAULT_API_KEY = "";
+
+  // ★【専用設定】ここにGoogle Apps Script（GAS）のウェブアプリURLを入れておくと、カード選択時にスプレッドシートへ自動追記されます
+  const DEFAULT_GAS_URL = "";
+
+  // デフォルト地域（宮崎県延岡市）
+  const DEFAULT_REGION = "32.6158,131.6683,延岡";
+
+  // 検索用に純粋なキーワード文字列を保持する配列
+  let searchKeywordsStore = ["", "", ""];
+
+  function onMoodSelectChange() {
+    const select = document.getElementById("mood-select");
+    const customInput = document.getElementById("mood-custom-input");
+    if (select.value === "custom") {
+      customInput.focus();
+    }
+  }
+
+  function clearMoodInput() {
+    document.getElementById("mood-custom-input").value = "";
+    const select = document.getElementById("mood-select");
+    if (select.value === "custom") {
+      select.value = "指定なし（おまかせ）";
+    }
+  }
+
+  function clearTheme() {
+    document.getElementById("theme-input").value = "";
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+    if (id === "spreadsheet-overlay") {
+      const iframe = document.getElementById("google-sheet-iframe");
+      if (iframe && iframe.src !== "about:blank") {
+        iframe.src = "about:blank";
+      }
+    }
+  }
+
+  function closeModalOutside(event, id) {
+    if (event.target.id === id) {
+      closeModal(id);
+    }
+  }
+
+
+  // --------------------------------------------------
+  // ヘルプ・マニュアルモーダル制御
+  // --------------------------------------------------
+  function openHelpModal(tabName) {
+    switchManualTab(tabName || "usage");
+    document.getElementById("help-overlay").classList.add("open");
+  }
+
+  function switchManualTab(tabName) {
+    const tabs = ["usage", "apikey", "sheets"];
+    tabs.forEach(t => {
+      const btn = document.getElementById("tab-btn-" + t);
+      const pane = document.getElementById("pane-" + t);
+      if (btn && pane) {
+        if (t === tabName) {
+          btn.classList.add("active");
+          pane.classList.add("active");
+        } else {
+          btn.classList.remove("active");
+          pane.classList.remove("active");
+        }
+      }
+    });
+  }
+
+  function copyGasScriptCode() {
+    const gasCode = `function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["日付キー", "日付", "ジャンル", "採用したトーク本文", "確認キーワード", "記録日時"]);
+      sheet.getRange(1, 1, 1, 6).setFontWeight("bold").setBackground("#e3ecfa");
+      sheet.setFrozenRows(1);
+    }
+    var data = JSON.parse(e.postData.contents);
+    var dateKey = data.dateKey || "";
+    var dateLabel = data.dateLabel || "";
+    var tag = data.tag || "";
+    var text = data.text || "";
+    var keywords = data.keywords || "";
+    var timestamp = data.timestamp || new Date().toLocaleString("ja-JP");
+
+    var lastRow = sheet.getLastRow();
+    var targetRow = -1;
+    if (lastRow >= 2 && dateKey !== "") {
+      var dateKeys = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (var i = 0; i < dateKeys.length; i++) {
+        if (String(dateKeys[i][0]) === String(dateKey)) {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+    var rowValues = [dateKey, dateLabel, tag, text, keywords, timestamp];
+    if (targetRow !== -1) {
+      sheet.getRange(targetRow, 1, 1, 6).setValues([rowValues]);
+    } else {
+      sheet.appendRow(rowValues);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: "ok" })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() })).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(gasCode).then(() => showToast("GASコードをクリップボードにコピーしました！"));
+    }
+  }
+
+  // --------------------------------------------------
+  // ネタ選択（外枠の色変更）＆ 過去のネタ自動保存機能
+  // --------------------------------------------------
+  const HISTORY_STORAGE_KEY = "hr_adopted_history";
+
+  function getHistoryList() {
+    try {
+      return JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveHistoryList(list) {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list));
+  }
+
+  function resetCardSelection() {
+    for (let i = 1; i <= 3; i++) {
+      document.getElementById("card-" + i).classList.remove("selected");
+    }
+    document.getElementById("selection-status-text").textContent = "";
+  }
+
+  function selectIdeaCard(num) {
+    if (!isGenerated) {
+      alert("先に「ネタを生成する」ボタンを押してネタを作成してください！");
+      return;
+    }
+
+    // すべてのカードの選択を解除し、クリックされたカードだけ外枠の色を変える
+    for (let i = 1; i <= 3; i++) {
+      const cardEl = document.getElementById("card-" + i);
+      if (i === num) {
+        cardEl.classList.add("selected");
+      } else {
+        cardEl.classList.remove("selected");
+      }
+    }
+
+    const selectedText = document.getElementById("text-" + num).textContent;
+    const selectedTag = document.getElementById("tag-" + num).textContent;
+    const selectedKw = searchKeywordsStore[num - 1] || "";
+
+    // 過去のネタ履歴に保存（同じ日付のデータがあれば上書きして最新を保持）
+    const historyList = getHistoryList();
+    const record = {
+      id: Date.now(),
+      dateKey: fullDateKey,
+      dateLabel: `${year}年${month}月${day}日`,
+      tag: selectedTag,
+      text: selectedText,
+      keywords: selectedKw
+    };
+
+    const existingIndex = historyList.findIndex(item => item.dateKey === fullDateKey);
+    if (existingIndex !== -1) {
+      historyList[existingIndex] = record;
+    } else {
+      historyList.unshift(record);
+    }
+
+    // 最大100件まで保持
+    if (historyList.length > 100) {
+      historyList.pop();
+    }
+
+    saveHistoryList(historyList);
+
+    const gasUrl = (localStorage.getItem("hr_gas_webhook_url") || DEFAULT_GAS_URL).trim();
+    if (gasUrl) {
+      document.getElementById("selection-status-text").textContent = `⏳ 「案${num}」を選択・スプレッドシートへ送信中...`;
+      sendToGoogleSheets(gasUrl, record).then(() => {
+        document.getElementById("selection-status-text").textContent = `✅ 「案${num}」を選択・スプレッドシートへ追記しました`;
+        showToast(`案${num}を選択し、スプレッドシートに自動追記しました！`);
+      }).catch(() => {
+        document.getElementById("selection-status-text").textContent = `⚠️ 「案${num}」を選択（ローカル保存済／シート送信失敗）`;
+        showToast(`ローカル保存は完了しましたが、シートへの送信に失敗しました`);
+      });
+    } else {
+      document.getElementById("selection-status-text").textContent = `✅ 「案${num}」を選択・履歴に保存しました`;
+      showToast(`案${num}を選択し、過去のネタ履歴に保存しました！`);
+    }
+  }
+
+  async function sendToGoogleSheets(gasUrl, record) {
+    // GASのウェブアプリはCORSプリフライト(OPTIONS)を受け付けないため、
+    // Content-Type: text/plain かつ mode: "no-cors" でJSON文字列を送信する
+    await fetch(gasUrl, {
+      method: "POST",
+      mode: "no-cors",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8"
+      },
+      body: JSON.stringify({
+        dateKey: record.dateKey,
+        dateLabel: record.dateLabel,
+        tag: record.tag,
+        text: record.text,
+        keywords: record.keywords,
+        timestamp: new Date().toLocaleString("ja-JP")
+      })
+    });
+  }
+
+  function saveCardToSheetsDirectly(num) {
+    if (!isGenerated) {
+      alert("先に「ネタを生成する」ボタンを押してください！");
+      return;
+    }
+    const gasUrl = (localStorage.getItem("hr_gas_webhook_url") || DEFAULT_GAS_URL).trim();
+    if (!gasUrl) {
+      if (confirm("Googleスプレッドシート連携URLが未設定です。\n設定方法を確認してURLを登録しますか？")) {
+        openHelpModal("sheets");
+      }
+      return;
+    }
+    selectIdeaCard(num);
+  }
+
+  function exportHistoryToCSV() {
+    const list = getHistoryList();
+    if (list.length === 0) {
+      alert("出力できる履歴がまだありません。");
+      return;
+    }
+    const header = ["日付キー", "日付", "ジャンル", "採用したトーク本文", "確認キーワード"];
+    const rows = list.map(item => [
+      item.dateKey || "",
+      item.dateLabel || "",
+      item.tag || "",
+      item.text || "",
+      item.keywords || ""
+    ]);
+    const csvContent = [header, ...rows]
+      .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\r\n");
+    const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+    const blob = new Blob([bom, csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `朝のHRネタ履歴_${fullDateKey}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("スプレッドシート用CSVをダウンロードしました！");
+  }
+
+  // --------------------------------------------------
+  // アプリ内スプレッドシート表示・直接編集・Googleシート埋め込み機能
+  // --------------------------------------------------
+  const GOOGLE_SHEET_EMBED_KEY = "hr_google_sheet_view_url";
+
+  function openSpreadsheetModal() {
+    switchSheetView("local");
+    renderSpreadsheetTable();
+    const savedSheetUrl = localStorage.getItem(GOOGLE_SHEET_EMBED_KEY) || "";
+    if (savedSheetUrl) {
+      document.getElementById("google-sheet-view-url").value = savedSheetUrl;
+    }
+    document.getElementById("spreadsheet-overlay").classList.add("open");
+  }
+
+  function switchSheetView(mode) {
+    const tabLocal = document.getElementById("sheet-tab-local");
+    const tabGoogle = document.getElementById("sheet-tab-google");
+    const localView = document.getElementById("sheet-local-view");
+    const googleView = document.getElementById("sheet-google-view");
+    const localControls = document.getElementById("sheet-local-controls");
+    const caption = document.getElementById("sheet-count-caption");
+
+    if (mode === "google") {
+      tabLocal.classList.remove("active");
+      tabGoogle.classList.add("active");
+      localView.style.display = "none";
+      localControls.style.display = "none";
+      googleView.classList.add("active");
+      caption.textContent = "※「表示する」を押すとGoogleスプレッドシートを読み込みます（ウィンドウを閉じるとメモリを自動解放します）";
+    } else {
+      tabGoogle.classList.remove("active");
+      tabLocal.classList.add("active");
+      googleView.classList.remove("active");
+      localView.style.display = "block";
+      localControls.style.display = "flex";
+      caption.textContent = "※セルをクリックすると文字を直接修正できます（自動保存）";
+      renderSpreadsheetTable();
+    }
+  }
+
+  let sheetSearchTimer = null;
+  function debouncedRenderSpreadsheetTable() {
+    clearTimeout(sheetSearchTimer);
+    sheetSearchTimer = setTimeout(renderSpreadsheetTable, 120);
+  }
+
+  function renderSpreadsheetTable() {
+    const tbody = document.getElementById("spreadsheet-tbody");
+    const query = (document.getElementById("sheet-search-input").value || "").trim().toLowerCase();
+    const list = getHistoryList();
+
+    const filtered = query
+      ? list.filter(item =>
+          (item.dateLabel || "").toLowerCase().includes(query) ||
+          (item.tag || "").toLowerCase().includes(query) ||
+          (item.text || "").toLowerCase().includes(query) ||
+          (item.keywords || "").toLowerCase().includes(query)
+        )
+      : list;
+
+    tbody.innerHTML = "";
+
+    if (filtered.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.style.textAlign = "center";
+      td.style.padding = "36px 12px";
+      td.style.color = "#777";
+      td.textContent = query
+        ? "検索条件に一致する行が見つかりませんでした。"
+        : "まだ採用されたネタがありません。メイン画面でネタのカードをクリックすると自動でここに行が追加されます。";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach((item, idx) => {
+      const tr = document.createElement("tr");
+
+      // 行番号
+      const tdNum = document.createElement("td");
+      tdNum.className = "sheet-row-num";
+      tdNum.textContent = idx + 1;
+
+      // 日付
+      const tdDate = document.createElement("td");
+      tdDate.textContent = item.dateLabel || "";
+
+      // ジャンル（編集可能）
+      const tdTag = document.createElement("td");
+      tdTag.className = "sheet-cell-editable";
+      tdTag.contentEditable = "true";
+      tdTag.textContent = item.tag || "";
+      tdTag.onblur = () => updateHistoryCell(item.id, "tag", tdTag.textContent.trim());
+
+      // トーク本文（編集可能）
+      const tdText = document.createElement("td");
+      tdText.className = "sheet-cell-editable";
+      tdText.contentEditable = "true";
+      tdText.style.whiteSpace = "pre-wrap";
+      tdText.textContent = item.text || "";
+      tdText.onblur = () => updateHistoryCell(item.id, "text", tdText.textContent.trim());
+
+      // キーワード（編集可能）
+      const tdKw = document.createElement("td");
+      tdKw.className = "sheet-cell-editable";
+      tdKw.contentEditable = "true";
+      tdKw.textContent = item.keywords || "";
+      tdKw.onblur = () => updateHistoryCell(item.id, "keywords", tdKw.textContent.trim());
+
+      // 操作（コピー・削除）
+      const tdOp = document.createElement("td");
+      tdOp.style.textAlign = "center";
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn-hist-copy";
+      copyBtn.style.marginBottom = "4px";
+      copyBtn.textContent = "コピー";
+      copyBtn.onclick = () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(item.text || "").then(() => showToast("本文をコピーしました！"));
+        }
+      };
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-bday-del";
+      delBtn.textContent = "削除";
+      delBtn.onclick = () => {
+        const updated = getHistoryList().filter(h => h.id !== item.id);
+        saveHistoryList(updated);
+        renderSpreadsheetTable();
+        showToast("行を削除しました");
+      };
+
+      tdOp.appendChild(copyBtn);
+      tdOp.appendChild(document.createElement("br"));
+      tdOp.appendChild(delBtn);
+
+      tr.appendChild(tdNum);
+      tr.appendChild(tdDate);
+      tr.appendChild(tdTag);
+      tr.appendChild(tdText);
+      tr.appendChild(tdKw);
+      tr.appendChild(tdOp);
+      frag.appendChild(tr);
+    });
+    tbody.appendChild(frag);
+  }
+
+  function updateHistoryCell(id, field, newValue) {
+    const list = getHistoryList();
+    const target = list.find(h => h.id === id);
+    if (target && target[field] !== newValue) {
+      target[field] = newValue;
+      saveHistoryList(list);
+      showToast("セルの変更を保存しました");
+    }
+  }
+
+  function copySpreadsheetTSV() {
+    const list = getHistoryList();
+    if (list.length === 0) {
+      alert("コピーするデータがありません。");
+      return;
+    }
+    const header = ["日付", "ジャンル", "採用したトーク本文", "確認キーワード"].join("\t");
+    const rows = list.map(item => [
+      (item.dateLabel || "").replace(/[\t\r\n]+/g, " "),
+      (item.tag || "").replace(/[\t\r\n]+/g, " "),
+      (item.text || "").replace(/[\t\r\n]+/g, " "),
+      (item.keywords || "").replace(/[\t\r\n]+/g, " ")
+    ].join("\t"));
+    const tsv = [header, ...rows].join("\n");
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(tsv).then(() => {
+        showToast("表全体をコピーしました！スプレッドシートにそのまま貼り付けできます");
+      });
+    }
+  }
+
+  function saveAndLoadGoogleSheetEmbed() {
+    const rawUrl = document.getElementById("google-sheet-view-url").value.trim();
+    if (!rawUrl) {
+      alert("GoogleスプレッドシートのURLを入力してください。");
+      return;
+    }
+    localStorage.setItem(GOOGLE_SHEET_EMBED_KEY, rawUrl);
+    loadGoogleSheetIframe(rawUrl);
+    showToast("スプレッドシートを表示します");
+  }
+
+  function loadGoogleSheetIframe(rawUrl) {
+    let embedUrl = rawUrl;
+    // 通常の編集URL (/edit...) をアプリ内表示しやすい形式に自動調整
+    if (embedUrl.includes("docs.google.com/spreadsheets/d/")) {
+      embedUrl = embedUrl.replace(/\/edit.*$/, "/preview");
+    }
+    document.getElementById("google-sheet-iframe").src = embedUrl;
+  }
+
+  function openGoogleSheetInNewTab() {
+    const url = document.getElementById("google-sheet-view-url").value.trim() || localStorage.getItem(GOOGLE_SHEET_EMBED_KEY);
+    if (!url) {
+      alert("先にGoogleスプレッドシートのURLを入力してください。");
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function openHistoryModal() {
+    renderHistoryList();
+    document.getElementById("history-overlay").classList.add("open");
+  }
+
+  function deleteHistoryItem(id) {
+    const updated = getHistoryList().filter(item => item.id !== id);
+    saveHistoryList(updated);
+    renderHistoryList();
+    showToast("履歴を削除しました");
+  }
+
+  function clearAllHistory() {
+    if (getHistoryList().length === 0) return;
+    if (confirm("保存されている過去のネタ履歴をすべて削除しますか？")) {
+      saveHistoryList([]);
+      renderHistoryList();
+      resetCardSelection();
+      showToast("履歴をすべて削除しました");
+    }
+  }
+
+  function renderHistoryList() {
+    const container = document.getElementById("history-list-container");
+    const list = getHistoryList();
+
+    if (list.length === 0) {
+      container.innerHTML = '<div class="bday-empty">まだ記録されたネタがありません。<br>生成された案のカードをクリックすると自動でここに保存されます。</div>';
+      return;
+    }
+
+    container.innerHTML = "";
+    list.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "history-card";
+
+      const header = document.createElement("div");
+      header.className = "history-card-header";
+
+      const dateTag = document.createElement("span");
+      dateTag.className = "history-date-tag";
+      dateTag.textContent = `${item.dateLabel} ｜ ${item.tag}`;
+
+      const actions = document.createElement("div");
+      actions.className = "history-actions";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn-hist-copy";
+      copyBtn.textContent = "コピー";
+      copyBtn.onclick = () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(item.text).then(() => showToast("履歴の文章をコピーしました！"));
+        }
+      };
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-bday-del";
+      delBtn.textContent = "削除";
+      delBtn.onclick = () => deleteHistoryItem(item.id);
+
+      actions.appendChild(copyBtn);
+      actions.appendChild(delBtn);
+
+      header.appendChild(dateTag);
+      header.appendChild(actions);
+
+      const textDiv = document.createElement("div");
+      textDiv.className = "history-text";
+      textDiv.textContent = item.text;
+
+      card.appendChild(header);
+      card.appendChild(textDiv);
+      container.appendChild(card);
+    });
+  }
+
+  // --------------------------------------------------
+  // 無料・登録不要の天気API（Open-Meteo）から最新の天気予報・気温・降水確率を取得
+  // --------------------------------------------------
+  let currentWeatherSummary = "";
+  let lastWeatherFetchedAt = 0;
+
+  function weatherCodeToText(code) {
+    if (code === 0) return "☀️ 快晴";
+    if (code === 1 || code === 2) return "🌤 晴れ";
+    if (code === 3) return "☁️ くもり";
+    if (code >= 45 && code <= 48) return "🌫 霧";
+    if (code >= 51 && code <= 67) return "🌧 雨";
+    if (code >= 71 && code <= 77) return "⛄ 雪";
+    if (code >= 80 && code <= 82) return "🌦 にわか雨";
+    if (code >= 95) return "⛈ 雷雨";
+    return "🌤 晴れ時々くもり";
+  }
+
+  async function fetchTodayWeather(isManual = false) {
+    const badge = document.getElementById("today-weather-badge");
+    let savedRegion = localStorage.getItem("hr_weather_region") || DEFAULT_REGION;
+    if (savedRegion === "32.5823,131.6633,延岡") {
+      savedRegion = DEFAULT_REGION;
+      localStorage.setItem("hr_weather_region", DEFAULT_REGION);
+    }
+    const [lat, lon, cityName] = savedRegion.split(",");
+
+    if (isManual) {
+      badge.textContent = `🔄 最新天気を取得中（${cityName}）...`;
+    }
+
+    try {
+      // キャッシュ回避用のタイムスタンプを付与し、現在の気温・天気＋本日の予報（最高/最低気温・降水確率）を取得
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=1&_t=${Date.now()}`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error("weather fetch failed");
+      const data = await res.json();
+
+      const dailyCode = data.daily.weather_code[0];
+      const maxTemp = Math.round(data.daily.temperature_2m_max[0]);
+      const minTemp = Math.round(data.daily.temperature_2m_min[0]);
+      const precipProb = data.daily.precipitation_probability_max ? data.daily.precipitation_probability_max[0] : null;
+      const dailyText = weatherCodeToText(dailyCode);
+
+      const nowTemp = data.current ? Math.round(data.current.temperature_2m) : null;
+      const nowCode = data.current ? data.current.weather_code : dailyCode;
+      const nowText = weatherCodeToText(nowCode);
+
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      lastWeatherFetchedAt = Date.now();
+
+      const precipStr = (precipProb !== null && precipProb !== undefined) ? `・降水確率${precipProb}%` : "";
+      const nowStr = (nowTemp !== null) ? `現在${nowTemp}℃（${nowText}）、` : "";
+
+      currentWeatherSummary = `${cityName}の最新天気予報（${hh}:${mm}時点）：${nowStr}本日の予報は${dailyText}、最高気温${maxTemp}℃、最低気温${minTemp}℃${precipStr}`;
+      badge.innerHTML = `<span>${dailyText} ${nowTemp !== null ? `現在${nowTemp}℃ ` : ""}(最高${maxTemp}℃/最低${minTemp}℃${precipProb !== null ? ` ☔${precipProb}%` : ""})（${cityName}）</span><span class="weather-updated-time">${hh}:${mm}更新 🔄</span>`;
+
+      if (isManual) {
+        showToast(`${cityName}の最新天気予報に更新しました！`);
+      }
+    } catch (e) {
+      currentWeatherSummary = "";
+      badge.textContent = "🌤 天気取得オフライン（クリックで再試行）";
+      if (isManual) {
+        showToast("天気予報の取得に失敗しました");
+      }
+    }
+  }
+
+  // 30分ごとに最新の天気予報へ自動更新
+  setInterval(() => {
+    fetchTodayWeather(false);
+  }, 30 * 60 * 1000);
+
+  // ブラウザのタブを再度開いたとき（前回取得から15分以上経過時）に最新予報へ自動更新
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - lastWeatherFetchedAt > 15 * 60 * 1000) {
+      fetchTodayWeather(false);
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", async function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlKey = urlParams.get("key");
+    if (urlKey && urlKey.trim()) {
+      localStorage.setItem("gemini_api_key", urlKey.trim());
+    }
+    const savedKey = localStorage.getItem("gemini_api_key") || DEFAULT_API_KEY;
+    if (savedKey) {
+      document.getElementById("api-key-input").value = savedKey;
+    }
+    const savedGasUrl = localStorage.getItem("hr_gas_webhook_url") || DEFAULT_GAS_URL;
+    if (savedGasUrl) {
+      document.getElementById("gas-url-input").value = savedGasUrl;
+    }
+    let savedRegion = localStorage.getItem("hr_weather_region") || DEFAULT_REGION;
+    if (savedRegion === "32.5823,131.6633,延岡") {
+      savedRegion = DEFAULT_REGION;
+      localStorage.setItem("hr_weather_region", DEFAULT_REGION);
+    }
+    document.getElementById("region-select").value = savedRegion;
+
+    initBirthdaySelectors();
+    updateTodayBirthdayBadge();
+
+    // 天気予報は待たずにバックグラウンドで取得し、画面表示とAI生成を即座に開始する
+    fetchTodayWeather();
+    if (savedKey) {
+      generateWithGemini();
+    }
+  });
+
+  function openSettings() {
+    const savedKey = localStorage.getItem("gemini_api_key") || DEFAULT_API_KEY;
+    const savedGasUrl = localStorage.getItem("hr_gas_webhook_url") || DEFAULT_GAS_URL;
+    let savedRegion = localStorage.getItem("hr_weather_region") || DEFAULT_REGION;
+    if (savedRegion === "32.5823,131.6633,延岡") {
+      savedRegion = DEFAULT_REGION;
+      localStorage.setItem("hr_weather_region", DEFAULT_REGION);
+    }
+    document.getElementById("api-key-input").value = savedKey;
+    document.getElementById("gas-url-input").value = savedGasUrl;
+    document.getElementById("region-select").value = savedRegion;
+    document.getElementById("settings-overlay").classList.add("open");
+  }
+
+  function toggleApiKeyVisibility() {
+    const input = document.getElementById("api-key-input");
+    const checkbox = document.getElementById("show-key-checkbox");
+    input.type = checkbox.checked ? "text" : "password";
+  }
+
+  function saveSettings() {
+    const key = document.getElementById("api-key-input").value.trim();
+    const gasUrl = document.getElementById("gas-url-input").value.trim();
+    const region = document.getElementById("region-select").value;
+    localStorage.setItem("gemini_api_key", key);
+    localStorage.setItem("hr_gas_webhook_url", gasUrl);
+    localStorage.setItem("hr_weather_region", region);
+    closeModal("settings-overlay");
+    fetchTodayWeather();
+    showToast("設定を保存しました！");
+  }
+
+  // --------------------------------------------------
+  // 誕生日管理機能
+  // --------------------------------------------------
+  const BDAY_STORAGE_KEY = "hr_class_birthdays";
+
+  function initBirthdaySelectors() {
+    const mSelect = document.getElementById("bday-month");
+    const dSelect = document.getElementById("bday-day");
+    for (let m = 1; m <= 12; m++) {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = `${m}月`;
+      if (m === month) opt.selected = true;
+      mSelect.appendChild(opt);
+    }
+    for (let d = 1; d <= 31; d++) {
+      const opt = document.createElement("option");
+      opt.value = d;
+      opt.textContent = `${d}日`;
+      if (d === day) opt.selected = true;
+      dSelect.appendChild(opt);
+    }
+  }
+
+  function getBirthdays() {
+    try {
+      return JSON.parse(localStorage.getItem(BDAY_STORAGE_KEY)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveBirthdays(list) {
+    localStorage.setItem(BDAY_STORAGE_KEY, JSON.stringify(list));
+    updateTodayBirthdayBadge();
+  }
+
+  function getTodayBirthdayNames() {
+    const list = getBirthdays();
+    return list
+      .filter(item => Number(item.month) === month && Number(item.day) === day)
+      .map(item => item.name);
+  }
+
+  function updateTodayBirthdayBadge() {
+    const todayNames = getTodayBirthdayNames();
+    const badge = document.getElementById("today-bday-badge");
+    const tag3 = document.getElementById("tag-3");
+    if (todayNames.length > 0) {
+      badge.textContent = `🎂 本日誕生日：${todayNames.join("・")}`;
+      badge.classList.add("show");
+      tag3.textContent = "🎂 案3：本日のお祝い";
+    } else {
+      badge.classList.remove("show");
+      tag3.textContent = "🏫 案3：学校生活・応援";
+    }
+  }
+
+  function openBirthdayModal() {
+    renderBirthdayList();
+    document.getElementById("birthday-overlay").classList.add("open");
+  }
+
+  function addBirthday() {
+    const m = Number(document.getElementById("bday-month").value);
+    const d = Number(document.getElementById("bday-day").value);
+    const nameInput = document.getElementById("bday-name");
+    const name = nameInput.value.trim();
+
+    if (!name) {
+      alert("呼び名（例：田中さん、〇〇くん）を入力してください。");
+      return;
+    }
+
+    const list = getBirthdays();
+    list.push({ id: Date.now(), month: m, day: d, name: name });
+    list.sort((a, b) => (a.month - b.month) || (a.day - b.day));
+    saveBirthdays(list);
+
+    nameInput.value = "";
+    renderBirthdayList();
+    showToast("誕生日をブラウザ内に保存しました！");
+  }
+
+  function deleteBirthday(id) {
+    const list = getBirthdays().filter(item => item.id !== id);
+    saveBirthdays(list);
+    renderBirthdayList();
+    showToast("削除しました");
+  }
+
+  function clearAllBirthdays() {
+    if (getBirthdays().length === 0) return;
+    if (confirm("登録されている誕生日リストをすべて削除しますか？")) {
+      saveBirthdays([]);
+      renderBirthdayList();
+      showToast("誕生日リストをすべて削除しました");
+    }
+  }
+
+  // Excel日付値（シリアル値・Dateオブジェクト・文字列）から { month, day } を抽出するヘルパー
+  function parseMonthDayFromExcelCell(val) {
+    if (val === null || val === undefined || val === "") return null;
+
+    // 1. Dateオブジェクトの場合（cellDates: true 時）
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return { month: val.getMonth() + 1, day: val.getDate() };
+    }
+
+    // 2. Excelの日付シリアル値（数値）の場合（例: 39945 -> 2009/5/12）
+    if (typeof val === "number" && val > 100 && val < 100000) {
+      if (typeof XLSX !== "undefined" && XLSX.SSF && XLSX.SSF.parse_date_code) {
+        const parsed = XLSX.SSF.parse_date_code(val);
+        if (parsed && parsed.m && parsed.d) {
+          return { month: parsed.m, day: parsed.d };
+        }
+      }
+      const utcDays = Math.floor(val - 25569);
+      const dObj = new Date(utcDays * 86400 * 1000);
+      if (!isNaN(dObj.getTime())) {
+        return { month: dObj.getUTCMonth() + 1, day: dObj.getUTCDate() };
+      }
+    }
+
+    // 3. 文字列の場合（全角数字を半角に変換して解析）
+    const str = String(val)
+      .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+      .trim();
+
+    // 「2009/5/12」「2009-05-12」「2009.5.12」「2009年5月12日」
+    let match = str.match(/(?:19|20)\d{2}\s*[\/\-\.年]\s*(\d{1,2})\s*[\/\-\.月]\s*(\d{1,2})/);
+    if (match) {
+      const m = Number(match[1]);
+      const d = Number(match[2]);
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return { month: m, day: d };
+    }
+
+    // 「5月12日」「5/12」「5-12」
+    match = str.match(/^(\d{1,2})\s*[\/\-\.月]\s*(\d{1,2})\s*日?$/);
+    if (match) {
+      const m = Number(match[1]);
+      const d = Number(match[2]);
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return { month: m, day: d };
+    }
+
+    return null;
+  }
+
+  function handleExcelBirthdayUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (typeof XLSX === "undefined") {
+      alert("Excel読み込みライブラリのロードに失敗しました。インターネット接続を確認してください。");
+      event.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: "array", cellDates: true });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+
+        // 2次元配列（行ごとの配列）として取得
+        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+        if (!rows || rows.length === 0) {
+          alert("Excelシートにデータが見つかりませんでした。");
+          return;
+        }
+
+        // ヘッダー行から「名前列」と「誕生日列」を自動検出
+        let nameColIdx = -1;
+        let bdayColIdx = -1;
+        let startRowIdx = 0;
+
+        for (let r = 0; r < Math.min(rows.length, 5); r++) {
+          const row = rows[r];
+          for (let c = 0; c < row.length; c++) {
+            const cellText = String(row[c]).trim();
+            if (/呼び名|氏名|名前|生徒名|name/i.test(cellText) && nameColIdx === -1) {
+              nameColIdx = c;
+            }
+            if (/誕生|生年月|月日|birthday|birth/i.test(cellText) && bdayColIdx === -1) {
+              bdayColIdx = c;
+            }
+          }
+          if (nameColIdx !== -1 || bdayColIdx !== -1) {
+            startRowIdx = r + 1;
+            break;
+          }
+        }
+
+        // ヘッダーが見つからなかった場合（1行目からデータの場合）の自動推測
+        if (nameColIdx === -1 || bdayColIdx === -1) {
+          const sampleRow = rows[startRowIdx] || rows[0];
+          for (let c = 0; c < sampleRow.length; c++) {
+            const parsed = parseMonthDayFromExcelCell(sampleRow[c]);
+            if (parsed && bdayColIdx === -1) {
+              bdayColIdx = c;
+            } else if (!parsed && String(sampleRow[c]).trim() !== "" && isNaN(Number(sampleRow[c])) && nameColIdx === -1) {
+              nameColIdx = c;
+            }
+          }
+        }
+
+        if (nameColIdx === -1 || bdayColIdx === -1) {
+          alert("Excelから「名前」と「誕生日」の列を特定できませんでした。\n1行目に『名前』『誕生日』と見出しをつけて再度お試しください。");
+          return;
+        }
+
+        const existingList = getBirthdays();
+        let addedCount = 0;
+        let skippedCount = 0;
+
+        for (let r = startRowIdx; r < rows.length; r++) {
+          const row = rows[r];
+          if (!row) continue;
+          const rawName = String(row[nameColIdx] || "").trim();
+          const parsedDate = parseMonthDayFromExcelCell(row[bdayColIdx]);
+
+          if (!rawName || !parsedDate) continue;
+
+          // すでに同じ月日・同じ名前が登録済みなら重複追加しない
+          const isDuplicate = existingList.some(
+            item => Number(item.month) === parsedDate.month &&
+                    Number(item.day) === parsedDate.day &&
+                    item.name === rawName
+          );
+
+          if (isDuplicate) {
+            skippedCount++;
+          } else {
+            existingList.push({
+              id: Date.now() + r + Math.random(),
+              month: parsedDate.month,
+              day: parsedDate.day,
+              name: rawName
+            });
+            addedCount++;
+          }
+        }
+
+        existingList.sort((a, b) => (a.month - b.month) || (a.day - b.day));
+        saveBirthdays(existingList);
+        renderBirthdayList();
+
+        if (addedCount > 0) {
+          showToast(`Excelから${addedCount}件の誕生日を取り込みました！`);
+          if (skippedCount > 0) {
+            alert(`${addedCount}件を取り込みました！（重複していた${skippedCount}件はスキップしました）`);
+          }
+        } else if (skippedCount > 0) {
+          alert(`すべて登録済みのデータでした（${skippedCount}件）。`);
+        } else {
+          alert("取り込める有効なデータが見つかりませんでした。");
+        }
+      } catch (err) {
+        alert("Excelファイルの読み込み中にエラーが発生しました：\n" + err.message);
+      } finally {
+        event.target.value = "";
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderBirthdayList() {
+    const container = document.getElementById("bday-list-container");
+    const list = getBirthdays();
+
+    if (list.length === 0) {
+      container.innerHTML = '<div class="bday-empty">まだ登録されていません。<br>上のフォームから月日と呼び名を追加してください。</div>';
+      return;
+    }
+
+    container.innerHTML = "";
+    list.forEach(item => {
+      const isToday = (Number(item.month) === month && Number(item.day) === day);
+      const row = document.createElement("div");
+      row.className = "bday-item" + (isToday ? " is-today" : "");
+
+      const label = document.createElement("span");
+      label.textContent = `${item.month}月${item.day}日 ： ${item.name}${isToday ? " 🎂今日！" : ""}`;
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-bday-del";
+      delBtn.textContent = "削除";
+      delBtn.onclick = () => deleteBirthday(item.id);
+
+      row.appendChild(label);
+      row.appendChild(delBtn);
+      container.appendChild(row);
+    });
+  }
+
+  // --------------------------------------------------
+  // Wikipedia APIから本物の記念日・出来事を取得する
+  // --------------------------------------------------
+  async function fetchRealAnniversaries(dateStr) {
+    try {
+      const apiUrl = `https://ja.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(dateStr)}&format=json&origin=*`;
+      const res = await fetch(apiUrl);
+      if (!res.ok) return "";
+      const data = await res.json();
+      const pages = data.query.pages;
+      const pageId = Object.keys(pages)[0];
+      if (pageId === "-1") return "";
+
+      const fullText = pages[pageId].extract || "";
+
+      const annivMatch = fullText.match(/==\s*記念日・年中行事\s*==([\s\S]*?)(?=\n==|$)/);
+      const annivText = annivMatch ? annivMatch[1].trim().slice(0, 1200) : "";
+
+      const eventMatch = fullText.match(/==\s*できごと\s*==([\s\S]*?)(?=\n==|$)/);
+      const eventText = eventMatch ? eventMatch[1].trim().slice(0, 1000) : "";
+
+      if (!annivText && !eventText) return "";
+
+      return `【${dateStr}のWikipedia公式データ（記念日・年中行事）】\n${annivText}\n\n【${dateStr}のWikipedia公式データ（できごと）】\n${eventText}`;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  // --------------------------------------------------
+  // GeminiからHRネタを3つ生成する
+  // --------------------------------------------------
+  let isGenerated = false;
+  let pastTopics = [];
+
+  async function generateWithGemini() {
+    const apiKey = localStorage.getItem("gemini_api_key") || DEFAULT_API_KEY;
+    if (!apiKey) {
+      alert("先に右上の歯車（⚙）マークからGeminiのAPIキーを設定してください！");
+      openSettings();
+      return;
+    }
+
+    // 自由入力欄に文字があればそちらを優先し、なければドロップダウンの値を使う
+    const customMood = document.getElementById("mood-custom-input").value.trim();
+    const selectMood = document.getElementById("mood-select").value;
+    const mood = customMood
+      ? customMood
+      : (selectMood === "custom" ? "指定なし（おまかせ）" : selectMood);
+
+    const theme = document.getElementById("theme-input").value.trim() || "指定なし（おまかせ）";
+
+    const btnGenerate = document.getElementById("btn-generate");
+    const btnRegenerate = document.getElementById("btn-regenerate");
+    btnGenerate.disabled = true;
+    btnRegenerate.disabled = true;
+    btnGenerate.textContent = "生成中...";
+
+    // 再生成時はカードの選択状態（オレンジ枠）をリセット
+    resetCardSelection();
+
+    for (let i = 1; i <= 3; i++) {
+      const textEl = document.getElementById("text-" + i);
+      textEl.classList.remove("has-text");
+      textEl.textContent = "事実確認データとネタを作成中...";
+      document.getElementById("kw-detail-" + i).textContent = "・確認キーワードを作成中...";
+    }
+
+    // ネタ生成時に10分以上経過していれば最新の天気予報を再取得してから生成する
+    if (Date.now() - lastWeatherFetchedAt > 10 * 60 * 1000 || !currentWeatherSummary) {
+      await fetchTodayWeather(false);
+    }
+
+    const wikiFacts = await fetchRealAnniversaries(dateString);
+
+    const todayBirthdayNames = getTodayBirthdayNames();
+    const hasBirthdayToday = todayBirthdayNames.length > 0;
+
+    // 直近の生成済みリスト＋過去の採用済み履歴のキーワードも重複回避に含める
+    const adoptedHistory = getHistoryList().slice(0, 10).map(h => h.keywords).filter(Boolean);
+    const combinedAvoid = Array.from(new Set([...pastTopics, ...adoptedHistory]));
+
+    const avoidInstruction = combinedAvoid.length > 0
+      ? `\n【重要：重複禁止】\nすでに以下の話題は提案・採用済みです。これらと同じ記念日・テーマ・エピソードは絶対に使わず、まったく別の記念日や話題を選んでください：\n・${combinedAvoid.join("\n・")}\n`
+      : "";
+
+    const factConstraint = wikiFacts
+      ? `\n【最重要：事実厳守ルール（ハルシネーション絶対禁止）】\n案1の「記念日・出来事」は、必ず以下の『${dateString}のWikipedia公式データ』の中に実際に記載されている記念日・出来事だけを選んで使ってください。リストに載っていない記念日を創作したり、別の日付の記念日を混ぜたりすることは絶対に禁止です。\n\n${wikiFacts}\n`
+      : `\n【最重要：事実厳守ルール（ハルシネーション絶対禁止）】\n${dateString}の記念日について、100%確実に実在すると断言できない場合は記念日の話題を避け、必ず「その季節の天気・体調管理・学校生活」などの確実な話題にしてください。存在しない記念日を絶対に創作しないでください。\n`;
+
+    const weatherInfo = currentWeatherSummary
+      ? `・本日の気象データ（Open-Meteo取得）：${currentWeatherSummary}`
+      : `・本日の気象データ：取得なし（${month}月の季節感に合わせてください）`;
+
+    const idea3Instruction = hasBirthdayToday
+      ? `・案3：今日はクラスに誕生日の生徒がいます。個人情報保護のため名前は伏せてありますので、呼びかける部分に必ず「【BIRTHDAY_TARGET】」という記号（そのままの文字列）を使って、クラス全体で温かくお祝いし、これからの1年を応援する30〜40秒の朝HRトークを作成してください（例：「今日は【BIRTHDAY_TARGET】のお誕生日です！みんなでお祝いしましょう…」）。キーワード解説3には「・誕生日のお祝い（クラス全体で温かい雰囲気づくり）\n・記念日（新しい1年のスタートを応援）」のように出力してください。`
+      : `・案3：学校生活や勉強・気持ちの切り替え・人間関係に関する話`;
+
+    const promptText = `
+あなたは高校の先生が朝のホームルーム（HR）で生徒に向けて話す、30〜40秒程度のトークネタを作成する優秀なアシスタントです。
+
+【条件】
+・今日の日付：${dateString}
+${weatherInfo}
+・希望の気分：${mood}
+・テーマ・タグ：${theme}
+${avoidInstruction}
+${factConstraint}
+【作成ルール】
+1. 切り口の異なるトークネタを必ず3案作成してください。
+   ・案1：上記公式データに記載されている、今日の日付（${dateString}）の記念日や歴史上の出来事から1つ選んだ話（すでに提案済みのものは避けること）
+   ・案2：本日の気象データ（天気・最高気温・最低気温）や季節に絡めた、体調管理・服装・気象の豆知識に関する話
+   ${idea3Instruction}
+2. 各案のトーク文章は、先生がそのまま声に出して読み上げられる自然な話し言葉で、**30〜40秒で話せる長さ（120〜160文字程度）**にまとめてください。
+3. 先生が話の前にネットで事実確認（ファクトチェック）ができるよう、各案の内容を調べるための検索キーワードを2つ挙げ、それぞれに短い補足解説（15〜25文字程度）をつけて「・キーワード（補足解説）」の2行形式で出力してください。
+4. 生徒や特定の個人を傷つける表現、差別的・不適切な内容は絶対に含めないでください。
+
+【出力形式（必ずこの形式だけで返答してください）】
+===案1===
+（ここに案1のトーク文章）
+===検索1===
+（キーワードA キーワードB）
+===解説1===
+・キーワードA（短い補足解説）
+・キーワードB（短い補足解説）
+===案2===
+（ここに案2のトーク文章）
+===検索2===
+（キーワードA キーワードB）
+===解説2===
+・キーワードA（短い補足解説）
+・キーワードB（短い補足解説）
+===案3===
+（ここに案3のトーク文章）
+===検索3===
+（キーワードA キーワードB）
+===解説3===
+・キーワードA（短い補足解説）
+・キーワードB（短い補足解説）
+`;
+
+    try {
+      const modelsToTry = [
+        "gemini-2.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash"
+      ];
+
+      let rawReply = "";
+      let lastError = "";
+
+      for (const modelName of modelsToTry) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: promptText }] }],
+              generationConfig: {
+                temperature: 0.7
+              }
+            })
+          });
+
+          clearTimeout(timeoutId);
+
+          if (response.ok) {
+            const data = await response.json();
+            rawReply = data.candidates[0].content.parts[0].text;
+            break;
+          } else {
+            const errorData = await response.json().catch(() => ({}));
+            lastError = errorData.error ? errorData.error.message : "通信エラーが発生しました";
+          }
+        } catch (fetchErr) {
+          clearTimeout(timeoutId);
+          lastError = fetchErr.name === "AbortError" ? "応答が15秒を超えたため切り替えました" : fetchErr.message;
+        }
+      }
+
+      if (!rawReply) {
+        throw new Error(lastError);
+      }
+
+      const parsedIdeas = parseGeminiReply(rawReply);
+
+      // ブラウザ内（ローカル）で匿名タグ【BIRTHDAY_TARGET】を実際の呼び名に安全に置換する
+      if (hasBirthdayToday) {
+        const combinedNames = todayBirthdayNames.join("、");
+        parsedIdeas[2].text = parsedIdeas[2].text.replace(/【BIRTHDAY_TARGET】/g, combinedNames);
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const num = i + 1;
+        const textEl = document.getElementById("text-" + num);
+        textEl.textContent = parsedIdeas[i].text;
+        textEl.classList.add("has-text");
+        document.getElementById("kw-detail-" + num).textContent = parsedIdeas[i].detail;
+        searchKeywordsStore[i] = parsedIdeas[i].searchKw;
+
+        if (!(hasBirthdayToday && num === 3)) {
+          if (parsedIdeas[i].searchKw && parsedIdeas[i].searchKw !== "確認用キーワード") {
+            pastTopics.push(parsedIdeas[i].searchKw);
+            if (pastTopics.length > 15) {
+              pastTopics.shift();
+            }
+          }
+        }
+      }
+
+      isGenerated = true;
+      showToast("新しいネタを生成しました！");
+
+    } catch (error) {
+      alert("エラーが起きました：\n" + error.message + "\n\n※APIキーが正しく入力されているか、歯車（⚙）マークから確認してください。");
+      for (let i = 1; i <= 3; i++) {
+        const textEl = document.getElementById("text-" + i);
+        textEl.classList.remove("has-text");
+        textEl.textContent = "案" + i;
+        document.getElementById("kw-detail-" + i).textContent = "・キーワードA（補足解説）\n・キーワードB（補足解説）";
+      }
+    } finally {
+      btnGenerate.disabled = false;
+      btnRegenerate.disabled = false;
+      btnGenerate.textContent = "ネタを生成する";
+    }
+  }
+
+  // Geminiからの返答を「案1〜3」「検索1〜3」「解説1〜3」に分ける処理
+  function parseGeminiReply(reply) {
+    const results = [];
+    for (let i = 1; i <= 3; i++) {
+      const textRegex = new RegExp(`===案${i}===([\\s\\S]*?)===検索${i}===`);
+      const searchRegex = new RegExp(`===検索${i}===([\\s\\S]*?)===解説${i}===`);
+      const nextTag = i < 3 ? `===案${i + 1}===` : "$";
+      const detailRegex = new RegExp(`===解説${i}===([\\s\\S]*?)${nextTag}`);
+
+      const textMatch = reply.match(textRegex);
+      const searchMatch = reply.match(searchRegex);
+      const detailMatch = reply.match(detailRegex);
+
+      results.push({
+        text: textMatch ? textMatch[1].trim() : "うまく読み取れませんでした。「別の案を生成」を押してみてください。",
+        searchKw: searchMatch ? searchMatch[1].trim() : "確認用キーワード",
+        detail: detailMatch ? detailMatch[1].trim() : "・キーワードを確認してください"
+      });
+    }
+    return results;
+  }
+
+  // ワンクリックでキーワードのGoogle検索を新しいタブで開く（ファクトチェック用）
+  function searchFactCheck(num) {
+    if (!isGenerated) {
+      alert("先に「ネタを生成する」ボタンを押してください！");
+      return;
+    }
+
+    const rawKw = searchKeywordsStore[num - 1];
+    if (!rawKw || rawKw === "確認用キーワード") {
+      alert("検索できるキーワードがありません。");
+      return;
+    }
+
+    const searchQuery = rawKw.replace(/[、,]/g, " ");
+    const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(searchQuery)}`;
+    window.open(googleUrl, "_blank", "noopener,noreferrer");
+  }
+
+  // コピーボタンを押したときの動き
+  function copyText(type, num) {
+    if (!isGenerated) {
+      alert("先に「ネタを生成する」ボタンを押してください！");
+      return;
+    }
+
+    const targetText = document.getElementById("text-" + num).textContent;
+
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(targetText).then(function() {
+        showToast("コピーしました！");
+      });
+    } else {
+      const tempInput = document.createElement("textarea");
+      tempInput.value = targetText;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand("copy");
+      document.body.removeChild(tempInput);
+      showToast("コピーしました！");
+    }
+  }
+
+  // 右下の小さな通知を表示する
+  function showToast(message) {
+    const toast = document.getElementById("copy-toast");
+    toast.textContent = message || "コピーしました！";
+    toast.classList.add("show");
+    setTimeout(function() {
+      toast.classList.remove("show");
+    }, 2000);
+  }
+</script>
+
+</body>
+</html>
